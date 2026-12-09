@@ -126,19 +126,12 @@ fun RideDetailsScreen(
                     ratingBusy = true
                     ratingMessage = null
                     try {
-                        val response = RidaApiClient.api.rateRide(
+                        RidaApiClient.api.rateRide(
                             rideId,
                             RateRideRequest(ratingScore, ratingComment.trim().ifBlank { null })
                         )
-                        if (response.isSuccessful) {
-                            ratingSubmitted = true
-                            ratingMessage = "Thank you for rating your driver."
-                        } else if (response.code() == 409) {
-                            ratingSubmitted = true
-                            ratingMessage = "You already rated this ride."
-                        } else {
-                            ratingMessage = "Could not submit rating. Try again."
-                        }
+                        ratingSubmitted = true
+                        ratingMessage = "Thank you for rating your driver."
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: HttpException) {
