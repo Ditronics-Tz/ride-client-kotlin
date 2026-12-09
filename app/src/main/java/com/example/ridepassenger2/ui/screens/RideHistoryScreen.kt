@@ -39,7 +39,10 @@ data class RideHistoryItem(
 )
 
 @Composable
-fun RideHistoryScreen(onRideClick: (RideHistoryItem) -> Unit = {}) {
+fun RideHistoryScreen(
+    onRideClick: (RideHistoryItem) -> Unit = {},
+    onScheduleClick: (() -> Unit)? = null
+) {
     var filter by rememberSaveable { mutableStateOf("All") }
     val rides by RideRepository.history.collectAsState()
     val loading by RideRepository.historyLoading.collectAsState()
@@ -54,7 +57,8 @@ fun RideHistoryScreen(onRideClick: (RideHistoryItem) -> Unit = {}) {
         hasError = loadError != null,
         onFilter = { filter = it },
         onRetry = { RideRepository.refreshHistory() },
-        onRideClick = onRideClick
+        onRideClick = onRideClick,
+        onScheduleClick = onScheduleClick
     )
 }
 
@@ -66,7 +70,8 @@ private fun RideHistoryScreenContent(
     hasError: Boolean = false,
     onFilter: (String) -> Unit = {},
     onRetry: () -> Unit = {},
-    onRideClick: (RideHistoryItem) -> Unit = {}
+    onRideClick: (RideHistoryItem) -> Unit = {},
+    onScheduleClick: (() -> Unit)? = null
 ) {
     val visible = when (filter) {
         "Shared" -> rides.filter { it.isShared }
@@ -82,13 +87,26 @@ private fun RideHistoryScreenContent(
         modifier = Modifier.fillMaxSize().background(HelpPageBg).statusBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
+        Row(
             modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Activity", style = MaterialTheme.typography.displaySmall, color = HelpTitleText)
-            Text("Your past rides and shared journeys.", style = MaterialTheme.typography.bodyMedium, color = HelpMutedText)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Activity", style = MaterialTheme.typography.displaySmall, color = HelpTitleText)
+                Text("Your past rides and shared journeys.", style = MaterialTheme.typography.bodyMedium, color = HelpMutedText)
+            }
+            if (onScheduleClick != null) {
+                OutlinedButton(
+                    onClick = onScheduleClick,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, HelpGreen),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = HelpGreen)
+                ) {
+                    Text("Schedule", style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
 
         Row(
@@ -244,11 +262,16 @@ private fun HistoryRouteStop(icon: Int, address: String) {
 
 @Composable
 private fun HistoryStatus(status: String) {
+    val normalized = status.lowercase()
     val (label, color) = when {
-        status.equals("completed", true) || status.equals("finished", true) -> "Completed" to HelpGreen
-        status.equals("cancelled", true) || status.equals("canceled", true) -> "Cancelled" to Color(0xFFD92D20)
-        status.equals("failed", true) -> "Not completed" to Color(0xFFD92D20)
-        status.equals("expired", true) -> "Expired" to HelpMutedText
+        normalized == "completed" || normalized == "finished" -> "Completed" to HelpGreen
+        normalized == "cancelled_by_passenger" -> "Cancelled by you" to Color(0xFFD92D20)
+        normalized == "cancelled_by_driver" -> "Cancelled by driver" to Color(0xFFD92D20)
+        normalized == "cancelled_by_admin" -> "Cancelled by support" to Color(0xFFD92D20)
+        normalized == "cancelled" || normalized == "canceled" || normalized.startsWith("cancelled_by_") -> "Cancelled" to Color(0xFFD92D20)
+        normalized == "no_driver_found" -> "No driver found" to HelpMutedText
+        normalized == "failed" -> "Not completed" to Color(0xFFD92D20)
+        normalized == "expired" -> "Expired" to HelpMutedText
         else -> "Status unavailable" to HelpMutedText
     }
     Surface(shape = RoundedCornerShape(50), color = color.copy(alpha = 0.08f)) {

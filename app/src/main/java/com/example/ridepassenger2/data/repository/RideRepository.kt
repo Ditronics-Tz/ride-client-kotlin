@@ -329,7 +329,7 @@ open class PassengerRideRepository(
                 val pickupPoint = requireNotNull(resolvePoint(pickup)) { "Pickup could not be located. Enter a specific address." }
                 val dropPoint = requireNotNull(resolvePoint(destination)) { "Destination could not be located." }
                 val scheduledFor = buildScheduledIso(dateLabel, timeLabel)
-                require(Instant.parse(scheduledFor).isAfter(now())) { "Choose a future pickup time." }
+                require(Instant.parse(scheduledFor).isAfter(now().plusSeconds(300))) { "Choose a pickup time at least 5 minutes from now." }
                 val req = ScheduledRideRequest(pickupPoint, dropPoint, mapOptionToVehicle(option), scheduledFor)
                 val key = publish {
                     (pendingSchedule?.takeIf { it.first == req }?.second ?: newKey()).also { pendingSchedule = req to it }
@@ -444,7 +444,7 @@ open class PassengerRideRepository(
                             currentCoroutineContext().ensureActive()
                             publish {
                                 if (locResp.isSuccessful && activeRideId == rideId) {
-                                    locResp.body()?.let { _driverPin.value = GeoPoint(it.lat, it.lng) }
+                                    _driverPin.value = locResp.body()?.let { GeoPoint(it.lat, it.lng) }
                                 }
                             }
                         }
@@ -475,15 +475,24 @@ open class PassengerRideRepository(
 
     private fun buildScheduledIso(dateLabel: String, timeLabel: String): String {
         val zone = ZoneId.of("Africa/Dar_es_Salaam")
-        val now = now().atZone(zone)
-        val day = when (dateLabel.lowercase(Locale.US)) {
-            "today" -> now.toLocalDate()
-            "tomorrow" -> now.toLocalDate().plusDays(1)
-            else -> now.toLocalDate().plusDays(2)
-        }
+        val current = now().atZone(zone)
         val time = timeLabel.trim()
         val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val localTime = java.time.LocalTime.parse(time.uppercase(Locale.US), formatter)
+        val today = current.toLocalDate()
+        val day = when (dateLabel.lowercase(Locale.US)) {
+            "today" -> today
+            "tomorrow" -> today.plusDays(1)
+            "saturday" -> {
+                val candidate = today.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SATURDAY))
+                if (candidate == today && !candidate.atTime(localTime).atZone(zone).toInstant().isAfter(now().plusSeconds(300))) {
+                    today.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.SATURDAY))
+                } else {
+                    candidate
+                }
+            }
+            else -> today.plusDays(2)
+        }
         val zdt = day.atTime(localTime).atZone(zone)
         return zdt.toInstant().toString()
     }

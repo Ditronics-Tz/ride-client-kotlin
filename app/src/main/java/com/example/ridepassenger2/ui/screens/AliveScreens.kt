@@ -1,7 +1,12 @@
 package com.example.ridepassenger2.ui.screens
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,12 +61,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.example.ridepassenger2.data.local.AuthValidation
+import com.example.ridepassenger2.data.remote.RidaApiClient
+import com.example.ridepassenger2.data.remote.SosRequest
+import com.example.ridepassenger2.data.repository.RidePhase
 import com.example.ridepassenger2.data.repository.RideRepository
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
 import com.example.ridepassenger2.ui.theme.RIDEPASSENGER2Theme
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /** One-shot handoff: Saved Places "Go here" → Home search box. */
 object PendingSearch { var query: String? = null }
@@ -529,10 +542,40 @@ private fun ScheduleField(label: String, value: String, placeholder: String = ""
 // ------------------------------------------------------------------
 // Safety — SOS, share trip, tips
 // ------------------------------------------------------------------
+@SuppressLint("MissingPermission")
+private suspend fun fetchSafetyLocation(context: Context): Triple<Double, Double, Double>? {
+    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    if (!fine && !coarse) return null
+    val client = LocationServices.getFusedLocationProviderClient(context)
+    return suspendCancellableCoroutine { cont ->
+        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            .addOnSuccessListener { loc ->
+                if (loc != null) {
+                    cont.resume(Triple(loc.latitude, loc.longitude, loc.accuracy.toDouble().coerceIn(1.0, 1000.0)))
+                } else {
+                    client.lastLocation
+                        .addOnSuccessListener { last ->
+                            cont.resume(last?.let { Triple(it.latitude, it.longitude, it.accuracy.toDouble().coerceIn(1.0, 1000.0)) })
+                        }
+                        .addOnFailureListener { cont.resume(null) }
+                }
+            }
+            .addOnFailureListener { cont.resume(null) }
+    }
+}
+
 @Composable
 fun SafetyScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val ride by RideRepository.activeRide.collectAsState()
+    val snapshot by RideRepository.routeSnapshot.collectAsState()
+    var sosBusy by remember { mutableStateOf(false) }
+    var sosStatus by remember { mutableStateOf<String?>(null) }
+    var shareBusy by remember { mutableStateOf(false) }
+    val canSendRideSos = ride?.phase in setOf(RidePhase.DRIVER_FOUND, RidePhase.ARRIVING, RidePhase.IN_TRIP)
+
     AliveScaffold(title = "Safety & Protection", onBack = onBack) {
         Text(
             text = "24/7 emergency assistance, trip sharing, and rider guidelines.",
@@ -585,6 +628,65 @@ fun SafetyScreen(onBack: () -> Unit = {}) {
             ) {
                 Text(text = "Call 112 Emergency", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
+
+            if (canSendRideSos && ride != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFDC2626), RoundedCornerShape(14.dp))
+                        .clickable(enabled = !sosBusy) {
+                            val active = ride ?: return@clickable
+                            scope.launch {
+                                sosBusy = true
+                                sosStatus = null
+                                try {
+                                    val loc = fetchSafetyLocation(context)
+                                    val lat = loc?.first ?: snapshot?.origin?.latitude
+                                    val lng = loc?.second ?: snapshot?.origin?.longitude
+                                    val acc = loc?.third ?: 100.0
+                                    if (lat == null || lng == null) {
+                                        sosStatus = "Location unavailable. Enable GPS or call 112 directly."
+                                    } else {
+                                        val alert = RidaApiClient.api.triggerSos(
+                                            active.rideId,
+                                            SosRequest(lat = lat, lng = lng, accuracy = acc, silent = false)
+                                        )
+                                        sosStatus = "SOS alert sent to Rida safety team (ID: ${alert.id.take(8)})."
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    sosStatus = "Could not send SOS alert to Rida. Call 112 directly."
+                                } finally {
+                                    sosBusy = false
+                                }
+                            }
+                        },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (sosBusy) "Sending SOS alert…" else "Alert Rida Safety Team",
+                        color = Color(0xFF991B1B),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            sosStatus?.let { status ->
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = status,
+                    fontSize = 12.5.sp,
+                    color = Color(0xFF991B1B),
+                    textAlign = TextAlign.Center
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -600,16 +702,36 @@ fun SafetyScreen(onBack: () -> Unit = {}) {
 
         SafetyToolCard(
             icon = RidaIcons.Share,
-            title = "Share trip details",
-            subtitle = "Send a snapshot of your ride details to family or friends",
+            title = if (shareBusy) "Preparing share link…" else "Share trip details",
+            subtitle = "Send a live tracking link or ride snapshot to family or friends",
             onClick = {
-                val text = if (ride != null) "I'm in a Rida ${ride!!.option}: ${ride!!.pickup} → ${ride!!.destination}, driver ${ride!!.driver?.name ?: "assigning"} ${ride!!.driver?.plate ?: ""}, fare ${ride!!.price}."
-                else "I'm using Rida passenger app in Dar es Salaam."
-                try {
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
-                    }, "Share trip"))
-                } catch (_: Exception) { Toast.makeText(context, "Copy: $text", Toast.LENGTH_LONG).show() }
+                if (shareBusy) return@SafetyToolCard
+                val active = ride
+                scope.launch {
+                    shareBusy = true
+                    try {
+                        val text = if (active != null) {
+                            val link = try {
+                                RidaApiClient.api.shareRide(active.rideId).resolvedUrl
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                ""
+                            }
+                            if (link.isNotBlank()) "Track my Rida trip: $link"
+                            else "I'm in a Rida ${active.option}: ${active.pickup} → ${active.destination}, driver ${active.driver?.name ?: "assigning"} ${active.driver?.plate ?: ""}, fare ${active.price}."
+                        } else {
+                            "I'm using Rida passenger app in Dar es Salaam."
+                        }
+                        try {
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
+                            }, "Share trip"))
+                        } catch (_: Exception) { Toast.makeText(context, "Copy: $text", Toast.LENGTH_LONG).show() }
+                    } finally {
+                        shareBusy = false
+                    }
+                }
             }
         )
 

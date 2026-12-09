@@ -205,7 +205,12 @@ data class RideResponse(
     @param:Json(name = "vehicle_type") val vehicleType: String? = "car",
     @param:Json(name = "estimated_fare") val estimatedFare: Long? = null,
     @param:Json(name = "final_fare") val finalFare: Long? = null,
-    @param:Json(name = "created_at") val createdAt: String? = null
+    @param:Json(name = "created_at") val createdAt: String? = null,
+    @param:Json(name = "distance_meters") val distanceMeters: Long? = null,
+    @param:Json(name = "duration_seconds") val durationSeconds: Long? = null,
+    @param:Json(name = "cancel_reason") val cancelReason: String? = null,
+    @param:Json(name = "completed_at") val completedAt: String? = null,
+    @param:Json(name = "cancelled_at") val cancelledAt: String? = null
 )
 
 @JsonClass(generateAdapter = false)
@@ -331,9 +336,10 @@ data class EmergencyContactsResponse(
 
 @JsonClass(generateAdapter = false)
 data class SosRequest(
-    val lat: Double? = null,
-    val lng: Double? = null,
-    val note: String? = null
+    val lat: Double,
+    val lng: Double,
+    val accuracy: Double = 100.0,
+    val silent: Boolean = false
 )
 
 @JsonClass(generateAdapter = false)
@@ -346,8 +352,13 @@ data class SosResponse(
 @JsonClass(generateAdapter = false)
 data class ShareLinkResponse(
     val token: String,
-    @param:Json(name = "share_url") val shareUrl: String
-)
+    val url: String? = null,
+    @param:Json(name = "share_url") val shareUrl: String? = null,
+    @param:Json(name = "expires_in") val expiresIn: Long? = null
+) {
+    val resolvedUrl: String
+        get() = url?.takeIf { it.isNotBlank() } ?: shareUrl.orEmpty()
+}
 
 // ---------------------------------------------------------------------------
 // Promos & Referral

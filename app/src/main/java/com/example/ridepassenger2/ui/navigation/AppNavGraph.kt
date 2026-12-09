@@ -69,6 +69,7 @@ object Routes {
     const val PAYMENT = "payment"
     const val SAVED_PLACES = "saved_places"
     const val PACKAGE = "package"
+    const val SCHEDULE = "schedule_ride"
     const val SAFETY = "safety"
     const val PERSONAL_INFO = "personal_info"
     const val HELP_FAQ = "help_faq"
@@ -301,8 +302,12 @@ fun AppNavGraph(
                         onRideClick = { item ->
                             RideRepository.selectHistory(item)
                             navController.navigate("${Routes.RIDE_DETAILS}?fromHistory=true")
-                        }
+                        },
+                        onScheduleClick = { navController.navigate(Routes.SCHEDULE) }
                     )
+                }
+                composable(Routes.SCHEDULE) {
+                    ScheduleRideScreen(onBack = { navController.popBackStack() })
                 }
                 listOf(Routes.PROFILE, Routes.ACCOUNT).forEach { route ->
                     composable(route) {

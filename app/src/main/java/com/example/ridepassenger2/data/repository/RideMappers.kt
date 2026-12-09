@@ -81,10 +81,12 @@ fun driverFromDto(d: DriverInfoDto): RideDriverInfo {
 
 fun RideResponse.toActiveRide(optionLabel: String): ActiveRide {
     val fare = finalFare ?: estimatedFare
+    val eta = durationSeconds?.takeIf { it > 0 }?.let { ((it + 59) / 60).toInt() }
     return ActiveRide(
         rideId = id,
         phase = mapStatusToPhase(status),
         driver = driver?.let { driverFromDto(it) },
+        etaMin = eta,
         pickup = pickup.address,
         destination = dropoff.address,
         price = formatFareTzs(fare),

@@ -25,7 +25,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.ridepassenger2.data.remote.MapServiceFactory
+import com.example.ridepassenger2.data.remote.RateRideRequest
 import com.example.ridepassenger2.data.remote.RidaApiClient
+import retrofit2.HttpException
 import com.example.ridepassenger2.data.repository.RideDriverInfo
 import com.example.ridepassenger2.data.repository.RidePhase
 import com.example.ridepassenger2.data.repository.RideRepository
@@ -59,6 +61,11 @@ fun RideDetailsScreen(
     }
     val driverPhone = ui.activeRide?.driver?.phone?.filter { it.isDigit() || it == '+' }
     var isSharing by remember { mutableStateOf(false) }
+    var ratingScore by remember(ui.historyItem?.rideId) { mutableIntStateOf(0) }
+    var ratingComment by remember(ui.historyItem?.rideId) { mutableStateOf("") }
+    var ratingBusy by remember(ui.historyItem?.rideId) { mutableStateOf(false) }
+    var ratingMessage by remember(ui.historyItem?.rideId) { mutableStateOf<String?>(null) }
+    var ratingSubmitted by remember(ui.historyItem?.rideId) { mutableStateOf(false) }
     var historyDestination by remember(selected) { mutableStateOf<GeoPoint?>(null) }
 
     LaunchedEffect(ui.historyItem, ui.activeRide?.rideId, ui.isReceipt) {
@@ -96,10 +103,59 @@ fun RideDetailsScreen(
         }
     }
 
+    val canRateRide = ui.activeRide == null &&
+        ui.historyItem?.rideId != null &&
+        (ui.isReceipt || ui.historyItem.rideStatus.lowercase() in setOf("completed", "finished"))
+
     RideDetailsScreenContent(
         ui = ui,
         canContactDriver = driverPhone?.let { it.length >= 9 } == true,
         isSharing = isSharing,
+        canRate = canRateRide,
+        ratingScore = ratingScore,
+        ratingComment = ratingComment,
+        ratingBusy = ratingBusy,
+        ratingSubmitted = ratingSubmitted,
+        ratingMessage = ratingMessage,
+        onRatingScoreChange = { ratingScore = it },
+        onRatingCommentChange = { ratingComment = it.take(500) },
+        onSubmitRating = {
+            val rideId = ui.historyItem?.rideId
+            if (rideId != null && ratingScore in 1..5 && !ratingBusy && !ratingSubmitted) {
+                scope.launch {
+                    ratingBusy = true
+                    ratingMessage = null
+                    try {
+                        val response = RidaApiClient.api.rateRide(
+                            rideId,
+                            RateRideRequest(ratingScore, ratingComment.trim().ifBlank { null })
+                        )
+                        if (response.isSuccessful) {
+                            ratingSubmitted = true
+                            ratingMessage = "Thank you for rating your driver."
+                        } else if (response.code() == 409) {
+                            ratingSubmitted = true
+                            ratingMessage = "You already rated this ride."
+                        } else {
+                            ratingMessage = "Could not submit rating. Try again."
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: HttpException) {
+                        if (e.code() == 409) {
+                            ratingSubmitted = true
+                            ratingMessage = "You already rated this ride."
+                        } else {
+                            ratingMessage = "Could not submit rating. Try again."
+                        }
+                    } catch (_: Exception) {
+                        ratingMessage = "Unable to reach Rida right now. Try again."
+                    } finally {
+                        ratingBusy = false
+                    }
+                }
+            }
+        },
         onBack = onBack,
         onCall = { contactDriver(Intent.ACTION_DIAL, "tel") },
         onMessage = { contactDriver(Intent.ACTION_SENDTO, "smsto") },
@@ -110,7 +166,9 @@ fun RideDetailsScreen(
                     isSharing = true
                     try {
                         val text = try {
-                            "Track my Rida trip: ${RidaApiClient.api.shareRide(ride.rideId).shareUrl}"
+                            val link = RidaApiClient.api.shareRide(ride.rideId).resolvedUrl
+                            if (link.isNotBlank()) "Track my Rida trip: $link"
+                            else "I'm in a Rida ${ride.option}: ${ride.pickup} → ${ride.destination}."
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -187,6 +245,15 @@ private fun RideDetailsScreenContent(
     ui: RideDetailsUiState,
     canContactDriver: Boolean = false,
     isSharing: Boolean = false,
+    canRate: Boolean = false,
+    ratingScore: Int = 0,
+    ratingComment: String = "",
+    ratingBusy: Boolean = false,
+    ratingSubmitted: Boolean = false,
+    ratingMessage: String? = null,
+    onRatingScoreChange: (Int) -> Unit = {},
+    onRatingCommentChange: (String) -> Unit = {},
+    onSubmitRating: () -> Unit = {},
     onBack: () -> Unit = {},
     onCall: () -> Unit = {},
     onMessage: () -> Unit = {},
@@ -253,6 +320,22 @@ private fun RideDetailsScreenContent(
                                 RideStop("Pickup", ui.pickup, RidaIcons.Pickup, HelpGreen, connect = true)
                                 RideStop("Drop-off", ui.destination, RidaIcons.SavedPlace, HelpTitleText)
                             }
+                        }
+                    }
+                }
+                if (canRate) {
+                    item(key = "rating") {
+                        RideSection("Rate your driver") {
+                            RideRatingCard(
+                                score = ratingScore,
+                                comment = ratingComment,
+                                busy = ratingBusy,
+                                submitted = ratingSubmitted,
+                                message = ratingMessage,
+                                onScoreChange = onRatingScoreChange,
+                                onCommentChange = onRatingCommentChange,
+                                onSubmit = onSubmitRating
+                            )
                         }
                     }
                 }
@@ -394,15 +477,39 @@ private fun RideStatus(ui: RideDetailsUiState) {
             subtitle = "Saved to Activity. Asante for riding Rida!"
             icon = RidaIcons.Check
         }
-        status == "cancelled" || status == "canceled" -> {
+        status == "cancelled_by_passenger" -> {
+            title = "Ride cancelled"
+            subtitle = "You cancelled this ride."
+            icon = RidaIcons.Close
+            isError = true
+        }
+        status == "cancelled_by_driver" -> {
+            title = "Cancelled by driver"
+            subtitle = "Your driver cancelled this ride."
+            icon = RidaIcons.Close
+            isError = true
+        }
+        status == "cancelled_by_admin" -> {
+            title = "Cancelled by support"
+            subtitle = "Rida support cancelled this ride."
+            icon = RidaIcons.Close
+            isError = true
+        }
+        status == "cancelled" || status == "canceled" || status?.startsWith("cancelled_by_") == true -> {
             title = "Ride cancelled"
             subtitle = "This ride was cancelled."
             icon = RidaIcons.Close
             isError = true
         }
+        status == "no_driver_found" -> {
+            title = "No driver found"
+            subtitle = "No nearby driver was available for this request."
+            icon = RidaIcons.Info
+            isError = true
+        }
         status == "failed" || status == "expired" -> {
             title = "Ride not completed"
-            subtitle = "This ride did not complete."
+            subtitle = if (status == "expired") "This ride request expired before a driver accepted." else "This ride did not complete."
             icon = RidaIcons.Info
             isError = true
         }
@@ -435,6 +542,71 @@ private fun RideNotice(icon: Int, title: String, subtitle: String, loading: Bool
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = HelpTitleText)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = HelpMutedText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RideRatingCard(
+    score: Int,
+    comment: String,
+    busy: Boolean,
+    submitted: Boolean,
+    message: String?,
+    onScoreChange: (Int) -> Unit,
+    onCommentChange: (String) -> Unit,
+    onSubmit: () -> Unit
+) {
+    RideCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!submitted) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    (1..5).forEach { value ->
+                        OutlinedButton(
+                            onClick = { onScoreChange(value) },
+                            enabled = !busy,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (score >= value) HelpGreen else HelpCardBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (score >= value) HelpGreen.copy(alpha = 0.12f) else Color.White,
+                                contentColor = if (score >= value) HelpGreen else HelpMutedText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text("$value★", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = comment,
+                    onValueChange = onCommentChange,
+                    enabled = !busy,
+                    label = { Text("Comment (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 3,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Button(
+                    onClick = onSubmit,
+                    enabled = !busy && score in 1..5,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = HelpGreen, contentColor = Color.White)
+                ) {
+                    Text(if (busy) "Submitting…" else "Submit rating", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            message?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (submitted) HelpGreen else RideError
+                )
             }
         }
     }
