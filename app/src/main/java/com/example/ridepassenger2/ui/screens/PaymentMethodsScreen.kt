@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,11 +71,10 @@ import com.example.ridepassenger2.ui.components.RidaLogo
 import com.example.ridepassenger2.ui.theme.RidaLightTheme
 import kotlinx.coroutines.launch
 
-private val PayMintBright = Color(0xFF00C878)
+private val PayWalletSleeveTop = Color(0xFF222427)
+private val PayWalletSleeveBottom = Color(0xFF141618)
+private val PayWalletMuted = Color(0xFF8C929A)
 private val PayMintGlow = Color(0xFF34D399)
-private val PayHeroStart = Color(0xFF0F2B22)
-private val PayHeroMid = Color(0xFF065F46)
-private val PayHeroEnd = Color(0xFF008F64)
 private val PayMintSoft = Color(0xFFECF8F2)
 private val PayMintText = Color(0xFF365C4D)
 private val PayUnavailableBg = Color(0xFFF3F6F5)
@@ -286,9 +287,11 @@ private fun ActiveCashPassCard(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "cash_pass_scale"
     )
-    val cardShape = RoundedCornerShape(28.dp)
+    val sleeveShape = RoundedCornerShape(30.dp)
+    val innerCardShape = RoundedCornerShape(25.dp)
 
-    Box(
+    // Matte obsidian wallet sleeve wrapping a luminous aurora-mesh payment card.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -296,58 +299,26 @@ private fun ActiveCashPassCard(
                 scaleY = scale
             }
             .shadow(
-                elevation = 16.dp,
-                shape = cardShape,
-                ambientColor = Color(0x28064E3B),
-                spotColor = Color(0x36064E3B)
+                elevation = 20.dp,
+                shape = sleeveShape,
+                ambientColor = Color(0x2E000000),
+                spotColor = Color(0x42000000)
             )
-            .clip(cardShape)
-            .drawBehind {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(PayHeroStart, PayHeroMid, PayHeroEnd),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, size.height)
-                    )
+            .clip(sleeveShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(PayWalletSleeveTop, PayWalletSleeveBottom)
                 )
-                // Soft mint light bloom in the upper-right corner.
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            PayMintGlow.copy(alpha = 0.34f),
-                            PayMintBright.copy(alpha = 0.08f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.88f, size.height * 0.14f),
-                        radius = size.width * 0.56f
-                    ),
-                    radius = size.width * 0.56f,
-                    center = Offset(size.width * 0.88f, size.height * 0.14f)
-                )
-                // Subtle lower-left depth sheen.
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.12f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.10f, size.height * 0.92f),
-                        radius = size.width * 0.45f
-                    ),
-                    radius = size.width * 0.45f,
-                    center = Offset(size.width * 0.10f, size.height * 0.92f)
-                )
-            }
+            )
             .border(
                 width = 1.dp,
-                brush = Brush.linearGradient(
+                brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.34f),
-                        Color.White.copy(alpha = 0.08f),
-                        PayMintGlow.copy(alpha = 0.32f)
+                        Color.White.copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.03f)
                     )
                 ),
-                shape = cardShape
+                shape = sleeveShape
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -356,96 +327,199 @@ private fun ActiveCashPassCard(
                 onClickLabel = "Default payment method $method",
                 onClick = onClick
             )
-            .padding(20.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Dark matte wallet pocket header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Wallet",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Default · $method on arrival",
+                    fontSize = 12.5.sp,
+                    color = PayWalletMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(PayMintGlow)
+                )
+                Text(
+                    text = "Active",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.86f),
+                    maxLines = 1
+                )
+            }
+        }
+
+        // Luminous iridescent aurora mesh inner card tucked inside the sleeve.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 5.dp, end = 5.dp, bottom = 5.dp)
+                .height(186.dp)
+                .clip(innerCardShape)
+                .drawBehind {
+                    // Base warm sunset-to-violet diagonal sweep.
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            0.00f to Color(0xFFD96D56),
+                            0.25f to Color(0xFFEF8248),
+                            0.54f to Color(0xFFFFD972),
+                            0.78f to Color(0xFFDA6962),
+                            1.00f to Color(0xFF7B4CE0),
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, size.height * 0.65f)
+                        )
+                    )
+                    // Deep electric cobalt anchor in the bottom-left for crisp white text contrast.
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.00f to Color(0xFF0A58FF),
+                            0.42f to Color(0xFF235CEB).copy(alpha = 0.90f),
+                            0.74f to Color(0xFF6B52DA).copy(alpha = 0.34f),
+                            1.00f to Color.Transparent,
+                            center = Offset(size.width * 0.06f, size.height * 0.94f),
+                            radius = size.width * 0.64f
+                        ),
+                        radius = size.width * 0.64f,
+                        center = Offset(size.width * 0.06f, size.height * 0.94f)
+                    )
+                    // Atmospheric coral-lavender veil in the top-left behind the frosted discs.
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFE7865E).copy(alpha = 0.70f),
+                                Color(0xFF9F5ED8).copy(alpha = 0.26f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.14f, size.height * 0.12f),
+                            radius = size.width * 0.44f
+                        ),
+                        radius = size.width * 0.44f,
+                        center = Offset(size.width * 0.14f, size.height * 0.12f)
+                    )
+                    // Sunlit golden diagonal beam down the center of the card.
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFEE9F).copy(alpha = 0.80f),
+                                Color(0xFFFFCA62).copy(alpha = 0.36f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.56f, size.height * 0.44f),
+                            radius = size.width * 0.48f
+                        ),
+                        radius = size.width * 0.48f,
+                        center = Offset(size.width * 0.56f, size.height * 0.44f)
+                    )
+                    // Iridescent violet-indigo bloom along the right edge.
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF4B47EC).copy(alpha = 0.92f),
+                                Color(0xFF8C49D8).copy(alpha = 0.64f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.97f, size.height * 0.72f),
+                            radius = size.width * 0.44f
+                        ),
+                        radius = size.width * 0.44f,
+                        center = Offset(size.width * 0.97f, size.height * 0.72f)
+                    )
+                    // Delicate top glass sheen.
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.18f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = size.height * 0.30f
+                        )
+                    )
+                }
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.46f),
+                            Color.White.copy(alpha = 0.14f)
+                        )
+                    ),
+                    shape = innerCardShape
+                )
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+        ) {
+            // Overlapping frosted glass discs emblem in the top-left.
+            FrostedDualDiscEmblem(
+                modifier = Modifier.align(Alignment.TopStart)
+            )
+
+            // Sculptural display label & caption anchored in the bottom-left.
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(PayMintGlow)
-                    )
                     Text(
-                        text = "ACTIVE DEFAULT",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
+                        text = method,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = (-1).sp,
                         color = Color.White,
                         maxLines = 1
                     )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    RidaIcon(
-                        icon = RidaIcons.Wallet,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                    Text(
+                        text = "TZS",
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-0.5).sp,
+                        color = Color.White.copy(alpha = 0.62f),
+                        modifier = Modifier.padding(bottom = 3.dp),
+                        maxLines = 1
                     )
                 }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = method,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = "Pay your driver directly in TZS when you arrive.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.84f)
-                )
-            }
-
-            // Frosted strip inside the card highlighting ride coverage & upfront pricing.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HeroCardHighlight(
-                    icon = RidaIcons.Check,
-                    label = "All rides & shared",
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .width(1.dp)
-                        .height(18.dp)
-                        .background(Color.White.copy(alpha = 0.22f))
-                )
-                HeroCardHighlight(
-                    icon = RidaIcons.Safety,
-                    label = "Upfront TZS fares",
-                    modifier = Modifier.weight(1f)
+                    text = "Pay driver on arrival · All rides",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color.White.copy(alpha = 0.92f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -453,29 +527,52 @@ private fun ActiveCashPassCard(
 }
 
 @Composable
-private fun HeroCardHighlight(
-    icon: Int,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+private fun FrostedDualDiscEmblem(modifier: Modifier = Modifier) {
+    Canvas(
+        modifier = modifier
+            .width(48.dp)
+            .height(30.dp)
     ) {
-        RidaIcon(
-            icon = icon,
-            contentDescription = null,
-            tint = PayMintGlow,
-            modifier = Modifier.size(14.dp)
+        val strokeWidth = 1.dp.toPx()
+        val radius = (size.height / 2f) - strokeWidth
+        val centerY = size.height / 2f
+        val leftCenter = Offset(radius + strokeWidth, centerY)
+        val rightCenter = Offset(size.width - radius - strokeWidth, centerY)
+
+        // Left translucent frosted glass disc.
+        drawCircle(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.16f)
+                )
+            ),
+            radius = radius,
+            center = leftCenter
         )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            color = Color.White.copy(alpha = 0.94f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        drawCircle(
+            color = Color.White.copy(alpha = 0.72f),
+            radius = radius,
+            center = leftCenter,
+            style = Stroke(width = strokeWidth)
+        )
+
+        // Right pearl-frosted glass disc overlapping the left disc.
+        drawCircle(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.84f),
+                    Color.White.copy(alpha = 0.62f)
+                )
+            ),
+            radius = radius,
+            center = rightCenter
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.90f),
+            radius = radius,
+            center = rightCenter,
+            style = Stroke(width = strokeWidth)
         )
     }
 }

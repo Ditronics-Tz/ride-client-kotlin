@@ -48,7 +48,6 @@ import com.example.ridepassenger2.data.remote.MapServiceFactory
 import com.example.ridepassenger2.data.remote.RidaApiClient
 import com.example.ridepassenger2.data.remote.SavedPlaceDto
 import androidx.compose.runtime.LaunchedEffect
-import com.example.ridepassenger2.ui.components.HomeIndicator
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
@@ -346,10 +345,6 @@ fun SavedPlacesScreen(
                     )
                 }
             }
-
-            Spacer(Modifier.height(4.dp))
-            HomeIndicator(color = Color.Black.copy(alpha = 0.6f))
-            Spacer(Modifier.height(4.dp))
         }
     }
 

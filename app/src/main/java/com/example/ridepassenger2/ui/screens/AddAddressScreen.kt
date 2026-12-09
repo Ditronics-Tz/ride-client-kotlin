@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ridepassenger2.ui.components.HomeIndicator
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
@@ -370,9 +369,6 @@ fun AddAddressScreen(
 
                 Spacer(Modifier.height(20.dp))
             }
-
-            HomeIndicator(color = Color.Black.copy(alpha = 0.6f))
-            Spacer(Modifier.height(4.dp))
         }
     }
 }

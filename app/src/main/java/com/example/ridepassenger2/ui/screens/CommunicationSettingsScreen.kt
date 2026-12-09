@@ -18,7 +18,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ridepassenger2.data.remote.RidaApiClient
-import com.example.ridepassenger2.ui.components.HomeIndicator
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
@@ -207,9 +206,6 @@ fun CommunicationSettingsScreen(
 
                 Spacer(Modifier.height(28.dp))
             }
-
-            HomeIndicator(color = Color.Black.copy(alpha = 0.6f))
-            Spacer(Modifier.height(4.dp))
         }
     }
 }

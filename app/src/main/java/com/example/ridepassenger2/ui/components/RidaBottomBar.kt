@@ -122,11 +122,9 @@ fun RidaBottomBar(
                     // Translucent frosted glass base so the map and cards show softly through.
                     drawRect(
                         brush = Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.White.copy(alpha = 0.72f),
-                                0.48f to Color(0xFFF1FBF7).copy(alpha = 0.56f),
-                                1.0f to Color(0xFFEAF7F2).copy(alpha = 0.66f)
-                            )
+                            0.0f to Color.White.copy(alpha = 0.72f),
+                            0.48f to Color(0xFFF1FBF7).copy(alpha = 0.56f),
+                            1.0f to Color(0xFFEAF7F2).copy(alpha = 0.66f)
                         )
                     )
                     // Overhead specular sheen catching light along the upper curved glass edge.

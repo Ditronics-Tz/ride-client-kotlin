@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ridepassenger2.R
@@ -282,20 +281,4 @@ fun OrDivider(modifier: Modifier = Modifier) {
         )
         HorizontalDivider(modifier = Modifier.weight(1f), color = RidaBorder)
     }
-}
-
-// Home indicator bar
-@Composable
-fun HomeIndicator(
-    modifier: Modifier = Modifier,
-    color: Color = Color.Black,
-    width: Dp = 120.dp
-) {
-    Box(
-        modifier = modifier
-            .width(width)
-            .height(5.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(color)
-    )
 }

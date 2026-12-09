@@ -1,11 +1,7 @@
 package com.example.ridepassenger2.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -53,10 +48,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,16 +56,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.example.ridepassenger2.data.local.AuthValidation
-import com.example.ridepassenger2.data.local.SessionManager
-import com.example.ridepassenger2.data.remote.RidaApiClient
-import com.example.ridepassenger2.data.repository.ProfilePhotoRepository
 import com.example.ridepassenger2.data.repository.RideRepository
-import com.example.ridepassenger2.data.repository.UserRepository
-import com.example.ridepassenger2.ui.components.HomeIndicator
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
-import com.example.ridepassenger2.ui.components.UserAvatar
 import com.example.ridepassenger2.ui.theme.RIDEPASSENGER2Theme
 import kotlinx.coroutines.launch
 
@@ -135,9 +120,6 @@ private fun AliveScaffold(title: String, onBack: () -> Unit, content: @Composabl
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             content()
             Spacer(modifier = Modifier.height(24.dp))
-        }
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-            HomeIndicator(color = Color.Black.copy(alpha = 0.6f))
         }
     }
 }
@@ -731,371 +713,6 @@ private fun SafetyToolCard(icon: Int, title: String, subtitle: String, onClick: 
 }
 
 // ------------------------------------------------------------------
-// Personal info — edits the DataStore session shown on Profile
-// ------------------------------------------------------------------
-@Composable
-fun PersonalInfoScreen(onBack: () -> Unit = {}) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val session by SessionManager.observe(context).collectAsState(initial = SessionManager.Session())
-
-    var uploadingPhoto by remember { mutableStateOf(false) }
-    var photoError by remember { mutableStateOf<String?>(null) }
-    var lastPhotoUri by remember { mutableStateOf<Uri?>(null) }
-
-    fun uploadPhoto(uri: Uri) {
-        if (uploadingPhoto) return
-        lastPhotoUri = uri
-        photoError = null
-        uploadingPhoto = true
-        scope.launch {
-            try {
-                ProfilePhotoRepository.upload(context, uri)
-                    .onSuccess {
-                        Toast.makeText(context, "Profile photo updated", Toast.LENGTH_SHORT).show()
-                    }
-                    .onFailure { error ->
-                        photoError = error.message ?: "Could not upload photo. Try again."
-                    }
-            } finally {
-                uploadingPhoto = false
-            }
-        }
-    }
-
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) uploadPhoto(uri)
-    }
-
-    var name by remember(session.name) { mutableStateOf(session.name) }
-    var editingName by remember { mutableStateOf(session.name.isNotBlank()) }
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var nameSaving by remember { mutableStateOf(false) }
-    var phoneDraft by remember(session.phone) { mutableStateOf(session.phone) }
-    var editingPhone by remember { mutableStateOf(false) }
-    var phoneError by remember { mutableStateOf<String?>(null) }
-    var otp by remember { mutableStateOf("") }
-    var otpSent by remember { mutableStateOf(false) }
-    var phoneLoading by remember { mutableStateOf(false) }
-
-    AliveScaffold(title = "Personal Information", onBack = onBack) {
-        Text("Your profile details and photo", fontSize = 14.sp, color = XMuted)
-        Spacer(Modifier.height(16.dp))
-
-        // Profile Photo & Overview Card
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = XCard,
-            border = BorderStroke(1.dp, XBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clickable(
-                                enabled = !uploadingPhoto,
-                                role = Role.Button,
-                                onClickLabel = "Change profile photo",
-                                onClick = {
-                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                }
-                            )
-                    ) {
-                        UserAvatar(
-                            name = session.name,
-                            photoUrl = session.profilePictureUrl,
-                            modifier = Modifier.fillMaxSize(),
-                            contentDescription = "Profile photo",
-                            photoVersion = session.profilePictureVersion
-                        )
-                        if (uploadingPhoto) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.75f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(26.dp),
-                                    color = Color.Black,
-                                    strokeWidth = 2.5.dp
-                                )
-                            }
-                        } else {
-                            Surface(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .align(Alignment.BottomEnd),
-                                shape = CircleShape,
-                                color = Color.Black
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    RidaIcon(
-                                        RidaIcons.Upload,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = session.name.ifBlank { "Name not added" },
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = XTitle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = session.email.ifBlank { "Email not added" },
-                            fontSize = 13.sp,
-                            color = XMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = session.phone.ifBlank { "Phone not added" },
-                            fontSize = 12.5.sp,
-                            color = XMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TextButton(
-                        onClick = {
-                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        enabled = !uploadingPhoto
-                    ) {
-                        Text(
-                            text = if (uploadingPhoto) "Uploading photo…"
-                            else if (session.profilePictureUrl.isNullOrBlank()) "Upload photo"
-                            else "Change photo",
-                            fontWeight = FontWeight.SemiBold,
-                            color = XMintBtn
-                        )
-                    }
-                    Text(
-                        text = "JPG, PNG or WebP, up to 5 MB",
-                        fontSize = 11.5.sp,
-                        color = XMuted
-                    )
-                }
-
-                if (photoError != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = photoError!!,
-                        fontSize = 12.sp,
-                        color = Color(0xFFD92D20),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                    TextButton(
-                        onClick = { lastPhotoUri?.let { uploadPhoto(it) } },
-                        enabled = !uploadingPhoto
-                    ) {
-                        Text("Retry upload", color = Color(0xFFD92D20), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        if (!editingName) {
-            Text("Full name", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = XTitle)
-            Text(session.name.ifBlank { "Not added" }, fontSize = 14.sp, color = if (session.name.isBlank()) XMuted else XTitle, modifier = Modifier.padding(top = 6.dp))
-            TextButton(onClick = { name = session.name; editingName = true; nameError = null }) {
-                Text(if (session.name.isBlank()) "Add name" else "Edit name")
-            }
-        } else {
-            ScheduleField("Full name", name, "Enter your full name") {
-                name = it
-                nameError = null
-            }
-            if (nameError != null) {
-                Text(nameError!!, fontSize = 12.sp, color = Color(0xFFD92D20), modifier = Modifier.padding(top = 4.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            androidx.compose.material3.Button(
-                onClick = {
-                    val trimmed = name.trim()
-                    nameError = com.example.ridepassenger2.ui.common.NameRules.error(trimmed)
-                    if (nameError == null) {
-                        nameSaving = true
-                        scope.launch {
-                        val result = UserRepository.updateProfileOnServer(context, trimmed)
-                        nameSaving = false
-                        result.fold(
-                            onSuccess = {
-                                editingName = false
-                                Toast.makeText(context, "Name saved", Toast.LENGTH_SHORT).show()
-                            },
-                            onFailure = { nameError = com.example.ridepassenger2.data.remote.RidaApiErrors.message(it, "Could not save your name. Try again.") }
-                        )
-                        }
-                    }
-                },
-                enabled = !nameSaving && name.trim().isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = XMintBtn)
-            ) {
-                if (nameSaving) androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White
-                ) else Text("Save name", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        Spacer(Modifier.height(22.dp))
-        Text("Phone number", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = XTitle)
-        if (!editingPhone) {
-            Text(session.phone.ifBlank { "Not added" }, fontSize = 14.sp, color = if (session.phone.isBlank()) XMuted else XTitle, modifier = Modifier.padding(top = 6.dp))
-            TextButton(onClick = { phoneDraft = session.phone; editingPhone = true; phoneError = null }) {
-                Text(if (session.phone.isBlank()) "Add phone number" else "Edit phone number")
-            }
-        } else {
-            ScheduleField("Tanzania phone number", phoneDraft, "+255 712 345 678", androidx.compose.ui.text.input.KeyboardType.Phone, enabled = !phoneLoading) {
-                phoneDraft = it
-                otpSent = false
-                otp = ""
-                phoneError = null
-                otpSent = false
-                otp = ""
-            }
-            if (phoneError != null) {
-                Text(phoneError!!, fontSize = 12.sp, color = Color(0xFFD92D20), modifier = Modifier.padding(top = 4.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            if (!otpSent) {
-                androidx.compose.material3.Button(
-                    onClick = {
-                        val normalized = com.example.ridepassenger2.ui.common.TzPhone.normalize(phoneDraft)
-                        if (normalized == null) {
-                            phoneError = "Enter a valid Tanzania phone number"
-                        } else {
-                            phoneLoading = true
-                            val owner = session
-                            scope.launch {
-                                phoneError = null
-                                try {
-                                    RidaApiClient.api.requestOtp(com.example.ridepassenger2.data.remote.RequestOtpRequest(normalized))
-                                    otpSent = true
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (e: Exception) {
-                                    phoneError = com.example.ridepassenger2.data.remote.RidaApiErrors.message(e, "Could not send a verification code. Try again.")
-                                } finally {
-                                    phoneLoading = false
-                                }
-                            }
-                        }
-                    },
-                    enabled = !phoneLoading,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = XMintBtn)
-                ) {
-                    if (phoneLoading) androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White
-                    ) else Text("Send verification code", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            } else {
-                Text("Enter the 6-digit code sent to $phoneDraft", fontSize = 12.sp, color = XMuted)
-                TextButton(
-                    enabled = !phoneLoading,
-                    onClick = {
-                        val normalized = com.example.ridepassenger2.ui.common.TzPhone.normalize(phoneDraft)
-                        if (normalized == null) {
-                            phoneError = "Enter a valid Tanzania phone number"
-                        } else {
-                            phoneLoading = true
-                            val owner = session
-                            scope.launch {
-                                phoneError = null
-                                try {
-                                    RidaApiClient.api.requestOtp(com.example.ridepassenger2.data.remote.RequestOtpRequest(normalized))
-                                    otp = ""
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (e: Exception) {
-                                    phoneError = com.example.ridepassenger2.data.remote.RidaApiErrors.message(e, "Could not resend the code. Try again.")
-                                } finally {
-                                    phoneLoading = false
-                                }
-                            }
-                        }
-                    }
-                ) { Text("Resend code") }
-                Spacer(Modifier.height(8.dp))
-                ScheduleField("Verification code", otp, "6-digit code", androidx.compose.ui.text.input.KeyboardType.Number) { value ->
-                    otp = value.filter(Char::isDigit).take(6)
-                    phoneError = null
-                }
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.Button(
-                    onClick = {
-                        if (otp.length != 6) {
-                            phoneError = "Enter the 6-digit verification code"
-                        } else {
-                            phoneLoading = true
-                            val owner = session
-                            scope.launch {
-                                phoneError = null
-                                try {
-                                    val verified = RidaApiClient.api.verifyOtp(com.example.ridepassenger2.data.remote.VerifyOtpRequest(otp))
-                                    val serverUser = verified.user
-                                    val normalized = com.example.ridepassenger2.ui.common.TzPhone.normalize(phoneDraft).orEmpty()
-                                    SessionManager.updateProfile(context, serverUser.name.orEmpty().ifBlank { session.name }, serverUser.phone ?: normalized, serverUser.email ?: session.email, expectedSessionId = owner.sessionId)
-                                    Toast.makeText(context, "Phone number verified", Toast.LENGTH_SHORT).show()
-                                    editingPhone = false
-                                    otpSent = false
-                                    otp = ""
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (e: Exception) {
-                                    phoneError = com.example.ridepassenger2.data.remote.RidaApiErrors.message(e, "We couldn't verify that code. Check it and try again.")
-                                } finally {
-                                    phoneLoading = false
-                                }
-                            }
-                        }
-                    },
-                    enabled = !phoneLoading,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = XMintBtn)
-                ) {
-                    if (phoneLoading) androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White
-                    ) else Text("Verify phone number", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(22.dp))
-        Text("Email address", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = XTitle)
-        Text(session.email.ifBlank { "Not added" }, fontSize = 14.sp, color = if (session.email.isBlank()) XMuted else XTitle, modifier = Modifier.padding(top = 6.dp))
-        Text("Your email is used to sign in and can't be changed here.", fontSize = 12.sp, color = XMuted, modifier = Modifier.padding(top = 4.dp))
-    }
-}
-
-// ------------------------------------------------------------------
 // Help + Contact
 // ------------------------------------------------------------------
 @Composable
@@ -1214,16 +831,6 @@ fun SafetyScreenPreview() {
         SafetyScreen()
     }
 }
-
-@Preview(showBackground = true, widthDp = 390, heightDp = 844)
-@Composable
-fun PersonalInfoScreenPreview() {
-    RIDEPASSENGER2Theme {
-        PersonalInfoScreen()
-    }
-}
-
-
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
