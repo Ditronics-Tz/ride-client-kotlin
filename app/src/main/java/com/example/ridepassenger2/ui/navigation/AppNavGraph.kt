@@ -65,6 +65,7 @@ object Routes {
     const val PREFERENCES = SETTINGS
     const val COMMUNICATION_SETTINGS = "communication_settings"
     const val LANGUAGE_SETTINGS = "language_settings"
+    const val LEGAL = "legal"
     const val PAYMENT = "payment"
     const val SAVED_PLACES = "saved_places"
     const val PACKAGE = "package"
@@ -328,7 +329,13 @@ fun AppNavGraph(
                         onCommunication = { navController.navigate(Routes.COMMUNICATION_SETTINGS) },
                         onLanguage = { navController.navigate(Routes.LANGUAGE_SETTINGS) },
                         onPrivacy = { navController.navigate(Routes.SAFETY) },
-                        onLegal = { navController.navigate(Routes.HELP_ARTICLES) }
+                        onLegal = { navController.navigate(Routes.LEGAL) }
+                    )
+                }
+                composable(Routes.LEGAL) {
+                    LegalPoliciesScreen(
+                        onBack = { navController.popBackStack() },
+                        onContactSupport = { navController.navigate(Routes.CONTACT_US) }
                     )
                 }
                 composable(Routes.PAYMENT) {

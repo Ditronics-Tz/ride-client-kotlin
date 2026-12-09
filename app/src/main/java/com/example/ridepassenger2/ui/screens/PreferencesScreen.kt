@@ -2,18 +2,37 @@ package com.example.ridepassenger2.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,6 +40,8 @@ import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
 import com.example.ridepassenger2.ui.theme.RidaLightTheme
+
+private val PrefMintSoft = Color(0xFFECF8F2)
 
 @Composable
 fun PreferencesScreen(
@@ -38,26 +59,35 @@ fun PreferencesScreen(
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top Navigation Bar
+        // Top navigation bar
         Row(
             modifier = Modifier
                 .widthIn(max = 600.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onBack) {
-                RidaIcon(
-                    icon = RidaIcons.Back,
-                    contentDescription = "Back",
-                    tint = HelpTitleText
-                )
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                border = BorderStroke(1.dp, HelpCardBorder),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    RidaIcon(
+                        icon = RidaIcons.Back,
+                        contentDescription = "Back",
+                        tint = HelpTitleText,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
-            RidaLogo(
-                green = HelpGreen,
-                modifier = Modifier.padding(end = 8.dp)
-            )
+            RidaLogo(green = HelpGreen)
         }
 
         LazyColumn(
@@ -65,117 +95,78 @@ fun PreferencesScreen(
                 .widthIn(max = 600.dp)
                 .fillMaxWidth()
                 .weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Title & Subtitle Header
-            item {
-                Column {
+            item(key = "header") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Preferences",
-                        fontSize = 28.sp,
-                        lineHeight = 34.sp,
+                        style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
                         color = HelpTitleText
                     )
-                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Your communication, language and privacy settings.",
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = "Manage notifications, language, safety and legal info.",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = HelpMutedText
                     )
                 }
             }
 
-            // "PREFERENCES" Section Header
-            item {
-                Text(
-                    text = "PREFERENCES",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
-                    color = HelpMutedText,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
-                )
-            }
-
-            // Preferences Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, HelpCardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        // Communication
-                        PreferencesOptionRow(
-                            icon = RidaIcons.Sound,
-                            title = "Communication",
-                            subtitle = "Notifications and updates",
-                            onClick = onCommunication
-                        )
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = HelpCardBorder.copy(alpha = 0.65f)
-                        )
-
-                        // Language
-                        PreferencesOptionRow(
-                            icon = RidaIcons.Language,
-                            title = "Language",
-                            subtitle = "English",
-                            onClick = onLanguage
-                        )
-                    }
+            item(key = "general") {
+                PreferencesSection(title = "GENERAL") {
+                    PreferencesOptionRow(
+                        icon = RidaIcons.Notifications,
+                        title = "Communication",
+                        subtitle = "Ride alerts and account updates",
+                        onClick = onCommunication
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+                        color = HelpCardBorder.copy(alpha = 0.55f)
+                    )
+                    PreferencesOptionRow(
+                        icon = RidaIcons.Language,
+                        title = "Language",
+                        subtitle = "App display language",
+                        badge = "English",
+                        onClick = onLanguage
+                    )
                 }
             }
 
-            // "SECURITY & PRIVACY" Section Header
-            item {
-                Text(
-                    text = "SECURITY & PRIVACY",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
-                    color = HelpMutedText,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
-                )
+            item(key = "privacy_legal") {
+                PreferencesSection(title = "PRIVACY & LEGAL") {
+                    PreferencesOptionRow(
+                        icon = RidaIcons.Safety,
+                        title = "Safety & privacy",
+                        subtitle = "Location sharing and safety tools",
+                        onClick = onPrivacy
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+                        color = HelpCardBorder.copy(alpha = 0.55f)
+                    )
+                    PreferencesOptionRow(
+                        icon = RidaIcons.Document,
+                        title = "Legal & policies",
+                        subtitle = "Terms, privacy policy and guidelines",
+                        onClick = onLegal
+                    )
+                }
             }
 
-            // Security & Privacy Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, HelpCardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        // Privacy
-                        PreferencesOptionRow(
-                            icon = RidaIcons.Safety,
-                            title = "Privacy",
-                            subtitle = "Location and data privacy",
-                            onClick = onPrivacy
-                        )
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = HelpCardBorder.copy(alpha = 0.65f)
-                        )
-
-                        // Legal
-                        PreferencesOptionRow(
-                            icon = RidaIcons.HelpArticles,
-                            title = "Legal",
-                            subtitle = "Terms of service and policies",
-                            onClick = onLegal
-                        )
-                    }
-                }
+            item(key = "version") {
+                Text(
+                    text = "Rida Passenger · Version 1.0",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HelpMutedText,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                )
             }
         }
     }
@@ -200,36 +191,67 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun PreferencesSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            color = HelpMutedText,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, HelpCardBorder.copy(alpha = 0.9f)),
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column { content() }
+        }
+    }
+}
+
+@Composable
 private fun PreferencesOptionRow(
     icon: Int,
     title: String,
     subtitle: String?,
+    badge: String? = null,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 18.dp),
+            .heightIn(min = 68.dp)
+            .clickable(role = Role.Button, onClickLabel = title, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(HelpGreen.copy(alpha = 0.12f)),
+                .size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(PrefMintSoft, HelpGreen.copy(alpha = 0.11f))
+                    )
+                )
+                .border(1.dp, HelpGreen.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
         ) {
             RidaIcon(
                 icon = icon,
                 contentDescription = null,
                 tint = HelpGreen,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
-
-        Spacer(Modifier.width(14.dp))
 
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -237,27 +259,49 @@ private fun PreferencesOptionRow(
         ) {
             Text(
                 text = title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = HelpTitleText
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = HelpMutedText
                 )
             }
         }
 
-        Spacer(Modifier.width(12.dp))
+        if (badge != null) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(PrefMintSoft)
+                    .border(1.dp, HelpGreen.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HelpGreen
+                )
+            }
+        }
 
-        RidaIcon(
-            icon = RidaIcons.ChevronRight,
-            contentDescription = null,
-            tint = HelpMutedText,
-            modifier = Modifier.size(20.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .background(Color(0xFFF3F7F5), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            RidaIcon(
+                icon = RidaIcons.ChevronRight,
+                contentDescription = null,
+                tint = HelpMutedText,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 
