@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.ridepassenger2.data.remote.*
@@ -207,19 +209,53 @@ internal fun SharedTripHelp(trip: SharedTrip) {
 }
 
 @Composable
-internal fun SharedTripEntry(onOpen:()->Unit,label:String) {
- val owner=androidx.lifecycle.compose.LocalLifecycleOwner.current
- var active by remember {mutableStateOf(false)}
- LaunchedEffect(owner) {
- owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED){
- while(true){try{
- active=RidaApiClient.transport.list("mine").trips.any{it.isPassengerCommitment()}
- }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
- kotlinx.coroutines.delay(5000)
- }
- }
- }
- TextButton(onClick=onOpen){Text(if(active) "Resume your shared trip" else label)}
+internal fun SharedTripEntry(onOpen: () -> Unit, label: String, modifier: Modifier = Modifier) {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var active by remember { mutableStateOf(false) }
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                try {
+                    active = RidaApiClient.transport.list("mine").trips.any { it.isPassengerCommitment() }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+                kotlinx.coroutines.delay(5000)
+            }
+        }
+    }
+    Surface(
+        onClick = onOpen,
+        modifier = modifier,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        color = if (active) androidx.compose.ui.graphics.Color(0xFF00C878) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.94f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (active) androidx.compose.ui.graphics.Color(0xFF00B368) else androidx.compose.ui.graphics.Color(0xFFDCE8E3)
+        ),
+        shadowElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(
+                        if (active) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF00C878),
+                        androidx.compose.foundation.shape.CircleShape
+                    )
+            )
+            Text(
+                text = if (active) "Resume your shared trip" else label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (active) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF111827)
+            )
+        }
+    }
 }
 
 @Composable

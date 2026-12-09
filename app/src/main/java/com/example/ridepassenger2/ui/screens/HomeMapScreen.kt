@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.location.Location
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,13 +117,14 @@ fun HomeMapScreen(
     onRequestRide: () -> Unit = {},
     onPackage: () -> Unit = {},
     onSavedPlaces: () -> Unit = {},
-    onPayment: () -> Unit = {}
+    onPayment: () -> Unit = {},
+    onSharedRides: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
     var selectedTab by remember { mutableStateOf("Ride") }
-    var selectedOption by remember { mutableStateOf("Standard") }
+    var selectedOption by remember { mutableStateOf("Car") }
     var showPaymentSheet by remember { mutableStateOf(false) }
     val paymentMethod by com.example.ridepassenger2.data.local.AppPrefs.payment(context).collectAsState(initial = "Cash")
     val savedHome by com.example.ridepassenger2.data.local.AppPrefs.homeQuery(context).collectAsState(initial = null)
@@ -309,8 +312,14 @@ fun HomeMapScreen(
             destinationLabel = destinationLabel ?: "Destination",
             points = routePoints,
             distanceM = routeDistanceM,
-            durationS = routeDurationS
+            durationS = routeDurationS,
+            vehicleType = selectedOption
         )
+    }
+
+    LaunchedEffect(selectedOption, destination, currentLocation) {
+        val dest = destination ?: return@LaunchedEffect
+        RideRepository.refreshQuote(currentLocation ?: mapCenter, dest, selectedOption)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(DarkPageBg)) {
@@ -420,6 +429,15 @@ fun HomeMapScreen(
                 }
             }
 
+            // Mode bar: Shared rides entry integrated cleanly below search without pushing the map down
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SharedTripEntry(onOpen = onSharedRides, label = "Find a shared ride")
+            }
+
             // Nominatim results — dark dropdown under the search card
             AnimatedVisibility(visible = searchFocused && (isSearching || searchError || searchCompleted)) {
                 Box(modifier = Modifier.padding(top = 8.dp).fillMaxWidth().shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(DarkCardBg2).border(1.dp, DarkBorder, RoundedCornerShape(16.dp))) {
@@ -447,30 +465,171 @@ fun HomeMapScreen(
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = RidaBottomBarClearance + 60.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = RidaBottomBarClearance + 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val current = activeRide
             if (current != null) {
-                RideStatusCard(current.phase, current) { RideRepository.cancelRide() }
-                androidx.compose.material3.TextButton(onClick = onRequestRide) { Text("Open active ride") }
+                RideStatusCard(
+                    phase = current.phase,
+                    ride = current,
+                    onOpenDetails = onRequestRide,
+                    onCancel = { RideRepository.cancelRide() }
+                )
             } else if (destination != null) {
-                androidx.compose.material3.Button(
-                    enabled = !actionPending && currentLocation != null,
+                val vehicleOptions = listOf("Car", "Bajaji", "Boda", "XL")
+                val distLabel = routeDistanceM?.let {
+                    if (it >= 1000.0) String.format(java.util.Locale.US, "%.1f km", it / 1000.0)
+                    else "${it.toInt()} m"
+                }
+                val routeMeta = listOfNotNull(distLabel, etaText.takeIf { it != "—" }).joinToString(" · ")
+
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        snapshotRoute()
-                        RideRepository.requestRide("Pickup", destinationLabel ?: "Destination", priceText, selectedOption, onRequestRide)
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, DarkBorder),
+                    shadowElevation = 10.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = destinationLabel ?: "Destination",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DarkTitle,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (routeMeta.isNotBlank()) "From your location · $routeMeta" else "From your current location",
+                                    fontSize = 12.sp,
+                                    color = DarkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    query = ""
+                                    destination = null
+                                    destinationLabel = null
+                                    routePoints = emptyList()
+                                    routeDistanceM = null
+                                    routeDurationS = null
+                                    RideRepository.clearRoute()
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                RidaIcon(RidaIcons.Close, contentDescription = "Clear destination", modifier = Modifier.size(18.dp), tint = DarkMuted)
+                            }
+                        }
+
+                        // Vehicle type selector matching driver enrollment wire types (car, bajaji, boda, xl)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            vehicleOptions.forEach { option ->
+                                val selected = selectedOption == option
+                                Surface(
+                                    onClick = { selectedOption = option },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) Mint.copy(alpha = 0.14f) else DarkCardBg,
+                                    border = BorderStroke(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) Mint else DarkBorder
+                                    )
+                                ) {
+                                    Text(
+                                        text = option,
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) DarkTitle else DarkMuted,
+                                        maxLines = 1,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(text = "Estimated fare", fontSize = 11.5.sp, color = DarkMuted)
+                                Text(
+                                    text = if (quotedFare != null) priceText else "Estimating…",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DarkTitle
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = DarkPill,
+                                border = BorderStroke(1.dp, DarkBorder)
+                            ) {
+                                Text(
+                                    text = paymentMethod,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DarkTitle
+                                )
+                            }
+                        }
+
+                        Button(
+                            enabled = !actionPending && currentLocation != null,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Mint,
+                                contentColor = Color.White,
+                                disabledContainerColor = DarkCardBg2,
+                                disabledContentColor = DarkMuted
+                            ),
+                            onClick = {
+                                snapshotRoute()
+                                RideRepository.requestRide("Pickup", destinationLabel ?: "Destination", priceText, selectedOption, onRequestRide)
+                            }
+                        ) {
+                            Text(
+                                text = when {
+                                    actionPending -> "Requesting ride…"
+                                    currentLocation == null -> "Enable location to request a ride"
+                                    quotedFare != null -> "Request $selectedOption · $priceText"
+                                    else -> "Request $selectedOption ride"
+                                },
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                ) { Text(if (actionPending) "Requesting ride…" else if (currentLocation == null) "Enable location to request a ride" else "Request $selectedOption ride · $priceText") }
+                }
             }
         }
 
-        // Keep the location control accessible above the floating glass bottom pill.
+        // Keep the location control accessible without overlapping the booking/status card.
+        val hasBottomCard = activeRide != null || destination != null
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = RidaBottomBarClearance),
+                .padding(end = 16.dp, bottom = RidaBottomBarClearance + if (hasBottomCard) 250.dp else 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -639,16 +798,24 @@ private fun HomeGlassIconButton(icon: Int, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RideStatusCard(phase: RidePhase, ride: ActiveRide, onCancel: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(DarkCardBg)
-            .border(1.6.dp, Mint.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-            .padding(14.dp)
+private fun RideStatusCard(
+    phase: RidePhase,
+    ride: ActiveRide,
+    onOpenDetails: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Surface(
+        onClick = onOpenDetails,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        border = BorderStroke(1.5.dp, Mint.copy(alpha = 0.45f)),
+        shadowElevation = 10.dp
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             when (phase) {
                 RidePhase.SEARCHING -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -701,16 +868,29 @@ private fun RideStatusCard(phase: RidePhase, ride: ActiveRide, onCancel: () -> U
                 }
                 else -> Unit
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, DarkBorder, RoundedCornerShape(12.dp))
-                    .clickable(onClick = onCancel)
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = "Cancel ride", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DarkMuted)
+                Button(
+                    onClick = onOpenDetails,
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Color.White)
+                ) {
+                    Text("Open active ride", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                if (phase != RidePhase.IN_TRIP) {
+                    OutlinedButton(
+                        onClick = onCancel,
+                        modifier = Modifier.heightIn(min = 44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, DarkBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD92D20))
+                    ) {
+                        Text("Cancel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }

@@ -258,17 +258,15 @@ fun AppNavGraph(
                 }
                 composable("shared-rides") { com.example.ridepassenger2.ui.screens.SharedRideScreen { navController.popBackStack() } }
                 composable(Routes.HOME_MAP) {
-                    androidx.compose.foundation.layout.Column {
-                        com.example.ridepassenger2.ui.screens.SharedTripEntry(onOpen={navController.navigate("shared-rides")},label="Find a shared ride")
-                        HomeMapScreen(
-                            onProfile = { navigateBottomBar(Routes.PROFILE) },
-                            onNotification = { navController.navigate(Routes.INBOX) },
-                            onRequestRide = { navController.navigate(Routes.RIDE_DETAILS) },
-                            onPackage = { navController.navigate(Routes.PACKAGE) },
-                            onSavedPlaces = { navController.navigate(Routes.SAVED_PLACES) },
-                            onPayment = { navController.navigate(Routes.PAYMENT) }
-                        )
-                    }
+                    HomeMapScreen(
+                        onProfile = { navigateBottomBar(Routes.PROFILE) },
+                        onNotification = { navController.navigate(Routes.INBOX) },
+                        onRequestRide = { navController.navigate(Routes.RIDE_DETAILS) },
+                        onPackage = { navController.navigate(Routes.PACKAGE) },
+                        onSavedPlaces = { navController.navigate(Routes.SAVED_PLACES) },
+                        onPayment = { navController.navigate(Routes.PAYMENT) },
+                        onSharedRides = { navController.navigate("shared-rides") }
+                    )
                 }
                 composable(Routes.INBOX) {
                     NotificationsScreen(

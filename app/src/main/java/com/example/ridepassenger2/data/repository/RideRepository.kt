@@ -146,10 +146,11 @@ open class PassengerRideRepository(
         destinationLabel: String,
         points: List<GeoPoint> = emptyList(),
         distanceM: Double? = null,
-        durationS: Double? = null
+        durationS: Double? = null,
+        vehicleType: String = "car"
     ) {
         _routeSnapshot.value = RouteSnapshot(origin, destination, destinationLabel, points, distanceM, durationS)
-        refreshQuote(origin, destination)
+        refreshQuote(origin, destination, vehicleType)
     }
 
     @Synchronized fun clearRoute() {
@@ -158,15 +159,17 @@ open class PassengerRideRepository(
         _quoteTzs.value = null
     }
 
-    @Synchronized fun refreshQuote(origin: GeoPoint, destination: GeoPoint) {
+    @Synchronized fun refreshQuote(origin: GeoPoint, destination: GeoPoint, vehicleType: String = "car") {
         val revision = quoteRevision.incrementAndGet()
         _quoteTzs.value = null
+        val wireVehicle = mapOptionToVehicle(vehicleType)
         workScope.launch {
             try {
                 val resp = apiProvider().getQuote(
                     RideQuoteRequest(
                         pickup = PointDto(origin.latitude, origin.longitude, "Pickup"),
-                        dropoff = PointDto(destination.latitude, destination.longitude, _routeSnapshot.value?.destinationLabel ?: "Destination")
+                        dropoff = PointDto(destination.latitude, destination.longitude, _routeSnapshot.value?.destinationLabel ?: "Destination"),
+                        vehicleType = wireVehicle
                     )
                 )
                 currentCoroutineContext().ensureActive()
@@ -463,9 +466,11 @@ open class PassengerRideRepository(
     }
 
     private fun mapOptionToVehicle(option: String): String {
-        val o = option.lowercase(Locale.US)
+        val o = option.lowercase(Locale.US).trim()
         return when {
-            o.contains("xl") || o.contains("6 seat") -> "van"
+            o.contains("boda") -> "boda"
+            o.contains("bajaji") -> "bajaji"
+            o == "xl" || o.contains("xl") || o.contains("6 seat") -> "xl"
             o.contains("comfort") -> "comfort"
             o.contains("package") -> "car"
             o.contains("share") -> "shared"

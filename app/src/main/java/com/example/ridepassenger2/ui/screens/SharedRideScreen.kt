@@ -2,12 +2,16 @@ package com.example.ridepassenger2.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -117,9 +121,15 @@ private fun SharedRideContent(back: () -> Unit) {
         }
     }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag("shared-trip-content").padding(horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF6F8F7))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .testTag("shared-trip-content")
+            .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -271,21 +281,52 @@ private fun SharedRideContent(back: () -> Unit) {
 
 @Composable
 private fun TripSummary(t: SharedTrip) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Text(
-            "${t.pickup.address} → ${t.dropoff.address}",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text("${t.vehicle} · TZS ${t.price} per seat · ${t.status}")
-        Text("${t.available} available · ${t.held} held · ${t.confirmed} verified")
- Text("Pickup deadline: "+java.text.SimpleDateFormat("dd MMM HH:mm",java.util.Locale.getDefault()).apply{timeZone=java.util.TimeZone.getTimeZone("Africa/Dar_es_Salaam")}.format(java.util.Date(t.deadline*1000)))
- if(t.driver_name.isNotBlank()) Text("Driver: ${t.driver_name}")
- t.receipt?.let { r->
- Text("Trip receipt · Cash paid directly to driver")
- Text("Gross TZS ${r.gross} · Whole-trip fee TZS ${r.fee} · Driver net TZS ${r.net}")
- Text(if(r.status=="wallet_debited") "Platform fee posted to driver wallet" else "Platform fee receivable — collection pending")
- }
- t.my_seat?.takeIf{it.status=="completed"}?.let{Text("Your cash fare: TZS ${t.price}") }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFDCE8E3)),
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                "${t.pickup.address} → ${t.dropoff.address}",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFF111827)
+            )
+            Text(
+                "${t.vehicle} · TZS ${t.price} per seat · ${t.status}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFF008A52)
+            )
+            Text(
+                "${t.available} available · ${t.held} held · ${t.confirmed} verified",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF4B5563)
+            )
+            Text(
+                "Pickup deadline: " + java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.getDefault()).apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Dar_es_Salaam") }.format(java.util.Date(t.deadline * 1000)),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF4B5563)
+            )
+            if (t.driver_name.isNotBlank()) Text("Driver: ${t.driver_name}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF374151))
+            t.receipt?.let { r ->
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Color(0xFFE5EFEA))
+                Text("Trip receipt · Cash paid directly to driver", style = MaterialTheme.typography.labelLarge, color = Color(0xFF111827))
+                Text("Gross TZS ${r.gross} · Whole-trip fee TZS ${r.fee} · Driver net TZS ${r.net}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF374151))
+                Text(
+                    if (r.status == "wallet_debited") "Platform fee posted to driver wallet" else "Platform fee receivable — collection pending",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF6B7280)
+                )
+            }
+            t.my_seat?.takeIf { it.status == "completed" }?.let {
+                Text("Your cash fare: TZS ${t.price}", style = MaterialTheme.typography.labelLarge, color = Color(0xFF008A52))
+            }
+        }
     }
 }
 
