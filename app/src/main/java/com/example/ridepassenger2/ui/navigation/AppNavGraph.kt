@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -158,6 +159,9 @@ fun AppNavGraph(
     }
 
     Scaffold(
+        // Light on every route. A dark scaffold shows through the gesture inset on
+        // tab screens and on any page whose background stops above the nav bar.
+        containerColor = Color(0xFFF4FBF8),
         // Screens inset their controls, allowing their backgrounds to reach the edges.
         contentWindowInsets = if (usesThemeBackground) WindowInsets.safeDrawing else
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),

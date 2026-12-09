@@ -1,6 +1,5 @@
 package com.example.ridepassenger2.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -32,11 +31,11 @@ private val RidaDarkColorScheme = darkColorScheme(
 
 @Composable
 fun RIDEPASSENGER2Theme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    // Force light for auth screens, but allow dark for onboarding via override.
-    // We simply use light scheme by default; individual screens set bg explicitly.
+    // Every screen is a light layout. Following the system dark theme paints the
+    // unfilled gesture inset with the dark scaffold color and looks like a cut-off bottom.
     val scheme = if (darkTheme) RidaDarkColorScheme else RidaLightColorScheme
     MaterialTheme(
         colorScheme = scheme,

@@ -8,18 +8,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ridepassenger2.data.repository.RideRepository
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.theme.RidaLightTheme
+import java.util.Locale
 
 internal val HelpGreen = Color(0xFF008F64)
 internal val HelpPageBg = Color(0xFFF4FBF8)
@@ -33,10 +39,14 @@ fun TripHelpScreen(
     onBack: () -> Unit = {},
     onExit: () -> Unit = {},
     onIssueSelect: (String) -> Unit = {},
-    tripTitle: String = "Gerezani BRT Terminal",
-    tripSubtitle: String = "Dar es Salaam · 22 Aug, 14:43",
-    tripStatus: String = "Cancelled",
 ) {
+    val inspection = LocalInspectionMode.current
+    val selected by RideRepository.selectedHistory.collectAsState()
+    val history by RideRepository.history.collectAsState()
+    val trip = selected ?: history.firstOrNull()
+    if (!inspection) {
+        LaunchedEffect(Unit) { RideRepository.refreshHistory() }
+    }
     val issues = listOf(
         "I was wrongly charged a cancellation fee",
         "My payment hold wasn't released",
@@ -135,18 +145,20 @@ fun TripHelpScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
-                                text = tripTitle,
+                                text = trip?.route ?: "No trip yet",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = HelpTitleText
                             )
                             Text(
-                                text = tripSubtitle,
+                                text = trip?.date ?: "Take a ride and it will show up here.",
                                 fontSize = 13.sp,
                                 color = HelpMutedText
                             )
-                            Text(
-                                text = tripStatus,
+                            if (trip != null) Text(
+                                text = trip.rideStatus.replaceFirstChar { char ->
+                                    if (char.isLowerCase()) char.titlecase(Locale.US) else char.toString()
+                                },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = HelpStatusOrange

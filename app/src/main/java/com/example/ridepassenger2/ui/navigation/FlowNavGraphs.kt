@@ -46,7 +46,6 @@ import com.example.ridepassenger2.ui.payment.PayTripScreen
 import com.example.ridepassenger2.ui.payment.PayTripState
 import com.example.ridepassenger2.ui.payment.mmReduce
 import com.example.ridepassenger2.ui.preview.FakePayments
-import com.example.ridepassenger2.ui.preview.FakeSupport
 import com.example.ridepassenger2.ui.profile.ChangeEmailScreen
 import com.example.ridepassenger2.ui.profile.ChangePhoneScreen
 import com.example.ridepassenger2.ui.profile.DeleteAccountScreen
@@ -278,7 +277,7 @@ fun FlowGallery() {
         Spacer(Modifier.height(16.dp))
         ChangePhoneScreen(PhoneChangeState(step = PhoneStep.OTP, otp = OtpState(code = "123", attemptsLeft = 3)), {}, {}, {}, {}, {}, {}, {}, {})
         Spacer(Modifier.height(16.dp)); Text("Flow gallery — Support", fontWeight = FontWeight.Bold)
-        SupportHomeScreen("", {}, FakeSupport.tickets(), {}, {}, {}, {}, {})
+        SupportHomeScreen("", {}, emptyList(), {}, {}, {}, {}, {})
         Spacer(Modifier.height(16.dp))
         RequestFormScreen(RequestFormState(), {}, {}, {}, {}, {}, {}, {})
     }

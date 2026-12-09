@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 private val BarGreen = Color(0xFF008F64)
 private val BarInactive = Color(0xFF667085)
 private val BarShape = RoundedCornerShape(40.dp)
+// Same light surface as Home / Activity / Profile. The bar slot is transparent
+// aside from the pill, so a dark theme scaffold would show through the gesture inset.
+private val BarBackdrop = Color(0xFFF4FBF8)
 
 /**
  * Floating glass pill. Active tab is brand green (#008F64).
@@ -52,6 +55,7 @@ fun RidaBottomBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(BarBackdrop)
             .navigationBarsPadding()
             .padding(start = 18.dp, top = 8.dp, end = 18.dp, bottom = 12.dp)
     ) {

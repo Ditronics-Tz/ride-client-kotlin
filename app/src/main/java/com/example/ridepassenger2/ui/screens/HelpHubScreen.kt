@@ -9,19 +9,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ridepassenger2.data.repository.RideRepository
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
 import com.example.ridepassenger2.ui.theme.RidaLightTheme
+import java.util.Locale
 
 @Composable
 fun HelpHubScreen(
@@ -31,10 +37,13 @@ fun HelpHubScreen(
     onHelpArticlesSelect: () -> Unit = {},
     onMyCasesSelect: () -> Unit = {},
     onSafetyAssistanceSelect: () -> Unit = {},
-    recentTripTitle: String = "Gerezani BRT",
-    recentTripSubtitle: String = "Dar es Salaam · Cancelled",
-    recentTripDate: String = "22 Aug · 14:43",
 ) {
+    val inspection = LocalInspectionMode.current
+    val history by RideRepository.history.collectAsState()
+    val recent = history.firstOrNull()
+    if (!inspection) {
+        LaunchedEffect(Unit) { RideRepository.refreshHistory() }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -152,8 +161,7 @@ fun HelpHubScreen(
                 }
             }
 
-            // "RECENT TRIP" Section Header
-            item {
+            if (recent != null) item {
                 Text(
                     text = "RECENT TRIP",
                     fontSize = 12.sp,
@@ -164,8 +172,7 @@ fun HelpHubScreen(
                 )
             }
 
-            // Recent Trip Card
-            item {
+            if (recent != null) item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = Color.White,
@@ -199,18 +206,20 @@ fun HelpHubScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
-                                text = recentTripTitle,
+                                text = recent.route,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = HelpTitleText
                             )
                             Text(
-                                text = recentTripSubtitle,
+                                text = recent.rideStatus.replaceFirstChar { char ->
+                                    if (char.isLowerCase()) char.titlecase(Locale.US) else char.toString()
+                                },
                                 fontSize = 13.sp,
                                 color = HelpMutedText
                             )
                             Text(
-                                text = recentTripDate,
+                                text = recent.date,
                                 fontSize = 13.sp,
                                 color = HelpMutedText
                             )
