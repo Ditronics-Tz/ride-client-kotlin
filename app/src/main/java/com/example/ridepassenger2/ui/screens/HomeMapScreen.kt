@@ -48,6 +48,7 @@ import com.example.ridepassenger2.data.repository.RideRepository
 import com.example.ridepassenger2.data.remote.MapServiceFactory
 import com.example.ridepassenger2.data.remote.NominatimPlace
 import com.example.ridepassenger2.data.remote.osrmCoords
+import com.example.ridepassenger2.ui.components.RidaBottomBarClearance
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.components.RidaLogo
@@ -446,7 +447,7 @@ fun HomeMapScreen(
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 84.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = RidaBottomBarClearance + 60.dp)
         ) {
             val current = activeRide
             if (current != null) {
@@ -464,12 +465,12 @@ fun HomeMapScreen(
             }
         }
 
-        // Keep the location control accessible over the map.
+        // Keep the location control accessible above the floating glass bottom pill.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = 24.dp),
+                .padding(end = 16.dp, bottom = RidaBottomBarClearance),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

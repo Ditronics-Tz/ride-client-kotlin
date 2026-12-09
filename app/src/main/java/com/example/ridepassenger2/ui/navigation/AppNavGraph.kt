@@ -1,6 +1,14 @@
 package com.example.ridepassenger2.ui.navigation
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -18,7 +26,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +97,13 @@ private val ThemeRoutes = setOf(
     Routes.SUPPORT_FLOW, Routes.FLOW_GALLERY
 )
 
+private fun tabNameForRoute(route: String?): String? = when (route) {
+    Routes.HOME_MAP -> "Home"
+    Routes.RIDE_HISTORY -> "Activity"
+    Routes.PROFILE, Routes.ACCOUNT -> "Profile"
+    else -> null
+}
+
 @Composable
 fun AppNavGraph(
     startDestination: String = Routes.ONBOARDING,
@@ -93,7 +112,7 @@ fun AppNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val visibleRoute = currentRoute ?: startDestination
-    val showBottomBar = currentRoute in BottomBarRoutes
+    val showBottomBar = visibleRoute in BottomBarRoutes
     val context = LocalContext.current
     val ioScope = rememberCoroutineScope()
     val session by SessionManager.observe(context).collectAsState(initial = null)
@@ -134,12 +153,12 @@ fun AppNavGraph(
         }
     }
 
-    val selectedTab = when (currentRoute) {
-        Routes.HOME_MAP -> "Home"
-        Routes.RIDE_HISTORY -> "Activity"
-        Routes.PROFILE, Routes.ACCOUNT -> "Profile"
-        else -> "Home"
+    var lastSelectedTab by remember { mutableStateOf(tabNameForRoute(startDestination) ?: "Home") }
+    val currentTab = tabNameForRoute(visibleRoute)
+    LaunchedEffect(currentTab) {
+        if (currentTab != null) lastSelectedTab = currentTab
     }
+    val selectedTab = currentTab ?: lastSelectedTab
 
     // Helpers for bottom-bar navigation — singleTop + restoreState, no duplicate stacks
     fun navigateBottomBar(route: String) {
@@ -164,19 +183,10 @@ fun AppNavGraph(
         containerColor = Color(0xFFF4FBF8),
         // Screens inset their controls, allowing their backgrounds to reach the edges.
         contentWindowInsets = if (usesThemeBackground) WindowInsets.safeDrawing else
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-        bottomBar = {
-            if (showBottomBar) {
-                RidaBottomBar(
-                    selected = selectedTab,
-                    onHome = { navigateBottomBar(Routes.HOME_MAP) },
-                    onActivity = { navigateBottomBar(Routes.RIDE_HISTORY) },
-                    onProfile = { navigateBottomBar(Routes.PROFILE) }
-                )
-            }
-        }
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
-        // Reserve the bottom tab bar and consume its inset so screens don't add it twice.
+        // Float the glass bottom pill over NavHost so map and lists show through
+        // and entering/leaving detail screens never triggers a jarring layout jump.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,7 +196,11 @@ fun AppNavGraph(
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { ridaEnterTransition() },
+                exitTransition = { ridaExitTransition() },
+                popEnterTransition = { ridaPopEnterTransition() },
+                popExitTransition = { ridaPopExitTransition() }
             ) {
                 composable(Routes.ONBOARDING) {
                     OnboardingScreen(
@@ -424,6 +438,26 @@ fun AppNavGraph(
                 composable(Routes.PROFILE_FLOW) { ProfileFlowNav() }
                 composable(Routes.SUPPORT_FLOW) { SupportFlowNav() }
                 composable(Routes.FLOW_GALLERY) { FlowGallery() }
+            }
+
+            AnimatedVisibility(
+                visible = showBottomBar,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(
+                    animationSpec = tween(260, easing = SmoothNavEasing),
+                    initialOffsetY = { it / 2 }
+                ) + fadeIn(tween(200, easing = LinearOutSlowInEasing)),
+                exit = slideOutVertically(
+                    animationSpec = tween(200, easing = FastOutLinearInEasing),
+                    targetOffsetY = { it / 2 }
+                ) + fadeOut(tween(150, easing = FastOutLinearInEasing))
+            ) {
+                RidaBottomBar(
+                    selected = selectedTab,
+                    onHome = { navigateBottomBar(Routes.HOME_MAP) },
+                    onActivity = { navigateBottomBar(Routes.RIDE_HISTORY) },
+                    onProfile = { navigateBottomBar(Routes.PROFILE) }
+                )
             }
         }
     }

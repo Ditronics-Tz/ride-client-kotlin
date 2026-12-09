@@ -120,7 +120,14 @@ fun PaymentFlowNav(nav: NavHostController = rememberNavController()) {
     var mm by remember { mutableStateOf(MmSetupState()) }
     var trip by remember { mutableStateOf(PayTripState()) }
     var histFilter by remember { mutableStateOf(PayFilter.ALL) }
-    NavHost(navController = nav, startDestination = FlowRoutes.PAY_METHODS) {
+    NavHost(
+        navController = nav,
+        startDestination = FlowRoutes.PAY_METHODS,
+        enterTransition = { ridaPushEnterTransition() },
+        exitTransition = { ridaPushExitTransition() },
+        popEnterTransition = { ridaSimplePopEnterTransition() },
+        popExitTransition = { ridaSimplePopExitTransition() }
+    ) {
         composable(FlowRoutes.PAY_METHODS) {
             PayMethodsFlowScreen(payMethodsState, { nav.popBackStack() }, { nav.navigate(FlowRoutes.PAY_ADD) }, {}, {})
         }
@@ -164,7 +171,14 @@ fun ProfileFlowNav(nav: NavHostController = rememberNavController()) {
         }
     }
 
-    NavHost(navController = nav, startDestination = FlowRoutes.EDIT_NAME) {
+    NavHost(
+        navController = nav,
+        startDestination = FlowRoutes.EDIT_NAME,
+        enterTransition = { ridaPushEnterTransition() },
+        exitTransition = { ridaPushExitTransition() },
+        popEnterTransition = { ridaSimplePopEnterTransition() },
+        popExitTransition = { ridaSimplePopExitTransition() }
+    ) {
         composable(FlowRoutes.EDIT_NAME) {
             EditNameScreen(name, { name = name.copy(name = it, dirty = true) }, {}, { nav.popBackStack() })
         }
@@ -201,7 +215,14 @@ fun SupportFlowNav(nav: NavHostController = rememberNavController()) {
 
     LaunchedEffect(Unit) { SupportRepository.refresh() }
 
-    NavHost(navController = nav, startDestination = FlowRoutes.SUPPORT_HOME) {
+    NavHost(
+        navController = nav,
+        startDestination = FlowRoutes.SUPPORT_HOME,
+        enterTransition = { ridaPushEnterTransition() },
+        exitTransition = { ridaPushExitTransition() },
+        popEnterTransition = { ridaSimplePopEnterTransition() },
+        popExitTransition = { ridaSimplePopExitTransition() }
+    ) {
         composable(FlowRoutes.SUPPORT_HOME) {
             SupportHomeScreen("", {}, tickets, { nav.navigate(FlowRoutes.SUPPORT_FORM) }, { nav.navigate(FlowRoutes.topic(it)) }, { nav.navigate(FlowRoutes.ticket(it)) }, {}, { nav.popBackStack() })
         }

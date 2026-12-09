@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
@@ -63,9 +66,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    val destination = startDestination
-                    if (destination == null) RidaSplashScreen()
-                    else AppNavGraph(startDestination = destination)
+                    Crossfade(
+                        targetState = startDestination,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "splash_to_app"
+                    ) { destination ->
+                        if (destination == null) RidaSplashScreen()
+                        else AppNavGraph(startDestination = destination)
+                    }
                 }
             }
         }

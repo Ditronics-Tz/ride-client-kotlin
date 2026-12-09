@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.ridepassenger2.data.repository.RideRepository
+import com.example.ridepassenger2.ui.components.RidaBottomBarClearance
 import com.example.ridepassenger2.ui.components.RidaIcon
 import com.example.ridepassenger2.ui.components.RidaIcons
 import com.example.ridepassenger2.ui.theme.RidaLightTheme
@@ -75,8 +76,10 @@ private fun RideHistoryScreenContent(
         else -> rides
     }
 
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Column(
-        modifier = Modifier.fillMaxSize().background(HelpPageBg).statusBarsPadding().navigationBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(HelpPageBg).statusBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
@@ -113,7 +116,12 @@ private fun RideHistoryScreenContent(
 
         LazyColumn(
             modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 16.dp,
+                bottom = navBarBottom + RidaBottomBarClearance + 16.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (hasError) {
