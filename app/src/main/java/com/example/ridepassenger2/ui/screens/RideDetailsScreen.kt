@@ -451,7 +451,7 @@ private fun RideStatus(ui: RideDetailsUiState) {
         phase == RidePhase.DRIVER_FOUND -> {
             title = "Your driver is on the way"
             subtitle = listOfNotNull(
-                ride?.driver?.plate,
+                ride.driver?.plate,
                 "Heading to ${ui.pickup}"
             ).filter { it.isNotBlank() && it != "—" }.joinToString(" • ")
         }

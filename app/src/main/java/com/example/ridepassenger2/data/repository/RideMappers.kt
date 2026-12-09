@@ -102,8 +102,8 @@ fun ScheduledRideResponse.toUi(): ScheduledRideUi {
         destination = dropoff.address,
         dateLabel = scheduled.substringBefore(",").ifBlank { scheduled },
         timeLabel = scheduled.substringAfter(",", scheduled).trim().ifBlank { "—" },
-        option = vehicleType?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
-            ?: "Standard",
+        option = vehicleType.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
+            .ifBlank { "Standard" },
         price = "—"
     )
 }
